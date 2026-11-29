@@ -83,6 +83,8 @@
   };
   const P = { x: -104, y: 0, z: 0, yaw: -Math.PI / 2, pitch: 0, vy: 0, run: false, moving: false, h: 5, eye: 4.6, r: 1.1, step: 0, eau: false };
   const keys = {}; let W, NAV, scene, camera, renderer, flash, data, plan;
+  let fxLight = null; let fxOff = null;
+  function fxOn(col, it, dist, ms) { if (!fxLight) return; clearTimeout(fxOff); fxLight.color.setHex(col); fxLight.intensity = it; fxLight.distance = dist; fxLight.position.copy(camera.position); fxOff = setTimeout(() => { fxLight.intensity = 0; }, ms); }
   const dyn = {}; // groupe -> { meshes, parts }
   const lamps = []; const lightsData = []; const pool = [];
   const lockers = [], notes = [], fusePts = [], pickups = [], monsters = {}, signs = [];
@@ -95,7 +97,7 @@
     try { await Promise.all([document.fonts.load('40px Creepster'), document.fonts.load('40px Elite')]); } catch (e) {}
     prog('Construction des salles…', 0.25); await frame();
     renderer = new T.WebGLRenderer({ canvas: $('#c'), antialias: false, powerPreference: 'high-performance' });
-    let px0 = Q.px; try { const v = +localStorage.getItem('sa_px'); if (v > 0.3 && v < Q.px) px0 = v; } catch (e) {}
+    let px0 = Q.px; try { localStorage.removeItem('sa_px'); } catch (e) {}
     renderer.setPixelRatio(px0); renderer.setSize(innerWidth, innerHeight);
     scene = new T.Scene(); scene.background = new T.Color(0x020203); scene.fog = new T.FogExp2(0x040405, 0.022);
     camera = new T.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 170); scene.add(camera);
@@ -140,6 +142,7 @@
       lightsData.push(L);
     }
     for (let i = 0; i < Q.lights; i++) { const pl = new T.PointLight(0xffffff, 0, 20, 1.3); pl.visible = true; scene.add(pl); pool.push(pl); }
+    fxLight = new T.PointLight(0xffffff, 0, 8); scene.add(fxLight);
     // lampe torche
     flash = new T.SpotLight(0xfff2d8, 2.2, 75, 0.52, 0.45, 1.1); flash.position.set(0.35, -0.3, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, -0.15, -1);
     prog('Installation des objets…', 0.45); await frame();
@@ -647,9 +650,9 @@
     const box = new T.Box3().setFromObject(g); const h = box.max.y - box.min.y;
     _v.set(0, 0, -1).applyQuaternion(camera.quaternion);
     placeFace(g, 1.6, P.yaw); scene.add(g);
-    const fl = new T.PointLight(0xffffff, 1.6, 8); fl.position.copy(camera.position); scene.add(fl);
+    fxOn(0xffffff, 1.6, 8, (dur || 0.55) * 1000);
     SND.cri(1); shake(0.12, 0.6); $('#rouge').style.opacity = 0.5;
-    setTimeout(() => { scene.remove(g); scene.remove(fl); $('#rouge').style.opacity = 0; }, (dur || 0.55) * 1000);
+    setTimeout(() => { scene.remove(g); $('#rouge').style.opacity = 0; }, (dur || 0.55) * 1000);
   }
   function placeFace(g, dist, yaw) { // place la tête du modèle juste devant la caméra
     const hd = g.userData.head || { x: 0, y: (g.userData.h || 8) * 0.9, z: 0 }; const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -663,12 +666,12 @@
     S.cache = null; showPrompt(null);
     const g = modelGroup(SCREAM[nm] || SCREAM.Veilleur, 2.2); const box = new T.Box3().setFromObject(g); const h = box.max.y - box.min.y;
     P.pitch = 0; placeFace(g, 6, P.yaw); scene.add(g); jsGroup = g;
-    const fl = new T.PointLight(0xffe0d0, 2, 12); fl.position.copy(camera.position); scene.add(fl);
+    fxOn(0xffe0d0, 2, 12, 1500);
     const t0 = perfT; anims.push((t) => { const k = clamp((t - t0) / 0.35, 0, 1); placeFace(g, lerp(6, 1.9, k), P.yaw); return k >= 1; });
     SND.cri(1.2); shake(0.18, 1.2); $('#rouge').style.opacity = 0.65;
     for (const k in monsters) if (monsters[k].nm === nm) monsters[k].grp.visible = false;
     setTimeout(() => {
-      scene.remove(fl); $('#rouge').style.opacity = 0;
+      $('#rouge').style.opacity = 0;
       $('#mort-t').textContent = LANG === 'en' ? tr(MORT[nm] || 'Quelque chose') + ' got you.' : (MORT[nm] || 'Quelque chose') + ' t\'a attrapé.'; $('#mort-why').textContent = tr(why || conseil(nm));
       $('#mort').hidden = false; exitLock();
       if (jsGroup) { scene.remove(jsGroup); jsGroup = null; }
@@ -969,13 +972,19 @@
     renderer.render(scene, camera);
   }
   // résolution automatique : baisse la définition si l'ordinateur rame, la remonte s'il est à l'aise
-  const AD = { t: 0, n: 0, px: null };
+  const AD = { t: 0, n: 0, px: null, bad: 0, good: 0 };
+  function pxMin() { return Math.min(Q.px, isTouch ? 0.75 : 1); }
   function adapt(dt) {
-    if (document.hidden) return; AD.t += dt; AD.n++;
-    if (AD.t < 2.5) return; const fps = AD.n / AD.t; AD.t = 0; AD.n = 0;
+    if (document.hidden) { AD.t = 0; AD.n = 0; return; }
+    if (dt >= 0.049) return; // une saccade isolée (chargement, cri) ne compte pas
+    AD.t += dt; AD.n++;
+    if (AD.t < 3) return; const fps = AD.n / AD.t; AD.t = 0; AD.n = 0;
     if (AD.px == null) AD.px = renderer.getPixelRatio();
-    let np = AD.px; if (fps < 40 && AD.px > 0.5) np = Math.max(0.5, AD.px * 0.8); else if (fps > 57 && AD.px < Q.px) np = Math.min(Q.px, AD.px * 1.12);
-    if (Math.abs(np - AD.px) > 0.01) { AD.px = np; renderer.setPixelRatio(np); renderer.setSize(innerWidth, innerHeight); try { localStorage.setItem('sa_px', np.toFixed(2)); } catch (e) {} }
+    AD.bad = fps < 36 ? AD.bad + 1 : 0; AD.good = fps > 52 ? AD.good + 1 : 0;
+    let np = AD.px;
+    if (AD.bad >= 2 && AD.px > pxMin()) { np = Math.max(pxMin(), AD.px - 0.125); AD.bad = 0; }
+    else if (AD.good >= 2 && AD.px < Q.px) { np = Math.min(Q.px, AD.px + 0.125); AD.good = 0; }
+    if (Math.abs(np - AD.px) > 0.01) { AD.px = np; renderer.setPixelRatio(np); renderer.setSize(innerWidth, innerHeight); }
   }
   function tick(dt) {
     {
@@ -1038,7 +1047,7 @@
   function setQuality(q) {
     try { localStorage.setItem('sa_q', q); } catch (e) {}
     Q = q === 'haute' ? { px: Math.min(devicePixelRatio || 1, 1.5), lights: 8 } : q === 'moyenne' ? { px: 1, lights: 6 } : { px: 0.75, lights: 4 };
-    renderer.setPixelRatio(Q.px); renderer.setSize(innerWidth, innerHeight); AD.px = Q.px; try { localStorage.removeItem('sa_px'); } catch (e) {} for (let i = 0; i < pool.length; i++) pool[i].visible = true; // le nombre de lumières reste fixe (pas de recompilation)
+    renderer.setPixelRatio(Q.px); renderer.setSize(innerWidth, innerHeight); AD.px = Q.px; AD.bad = AD.good = 0; for (let i = 0; i < pool.length; i++) pool[i].visible = true; // le nombre de lumières reste fixe (pas de recompilation)
     for (let i = Q.lights; i < pool.length; i++) pool[i].intensity = 0;
     $('#q-t').textContent = tr(q.toUpperCase());
   }
@@ -1047,6 +1056,7 @@
     const prog = (t, k) => { $('#load-t').textContent = t; $('#load-b').style.width = (k * 100) + '%'; };
     try { await build(prog); } catch (e) { $('#load-t').textContent = 'Erreur de chargement : ' + e.message; console.error(e); return; }
     buildGuide();
+    try { const pw = new T.Group(); for (const nm in SCREAM) { const g = modelGroup(SCREAM[nm], 2); if (!g.parent) pw.add(g); } pw.position.set(camera.position.x, camera.position.y - 500, camera.position.z); scene.add(pw); fxLight.intensity = 0.0001; const hid = []; scene.traverse((o) => { if (o.isMesh && !o.visible) { hid.push(o); o.visible = true; } }); renderer.compile(scene, camera); hid.forEach((o) => { o.visible = false; }); scene.remove(pw); pw.children.slice().forEach((c) => pw.remove(c)); fxLight.intensity = 0; } catch (e) { console.warn(e); }
     Object.assign(P, { x: -104, y: 0.2, z: 0 }); camUpdate(0); updateLamps(0); updateLightPool();
     if (LANG === 'en' && (typeof SA_EN !== 'undefined')) {
       document.documentElement.lang = 'en'; document.title = 'Sainte-Agathe: Haunted Hospital · Pixel Pulse';

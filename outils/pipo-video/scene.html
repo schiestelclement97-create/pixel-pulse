@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;width:1080px;height:1920px;overflow:hidden;background:#7ED6DF}
+  #stage{position:relative;width:1080px;height:1920px;overflow:hidden;
+    background:linear-gradient(180deg,#7ED6DF 0%,#A9E4E0 45%,#FFF4D6 100%)}
+  #bubbles,#cv{position:absolute;inset:0;width:1080px;height:1920px}
+  #shadow{position:absolute;left:50%;top:1375px;transform:translateX(-50%);
+    width:360px;height:70px;border-radius:50%;background:rgba(34,30,58,.16);filter:blur(10px)}
+  .pill{font-family:Poppins,sans-serif;font-weight:700;background:#221E3A;color:#fff;border-radius:99px}
+  #title{position:absolute;left:50%;top:96px;transform:translateX(-50%);
+    color:#FFD84D;font-size:46px;letter-spacing:.06em;padding:22px 48px;white-space:nowrap}
+  #cards{position:absolute;left:60px;top:300px;width:960px;display:flex;flex-direction:column;gap:26px}
+  .card{display:flex;align-items:center;gap:28px;background:#fff;border-radius:40px;
+    padding:34px 40px;box-shadow:0 18px 40px rgba(34,30,58,.14);transform-origin:50% 50%}
+  .num{flex:0 0 auto;width:92px;height:92px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;color:#fff;font-family:Poppins,sans-serif;font-weight:700;font-size:52px}
+  .ctext{font-family:Poppins,sans-serif;font-weight:700;font-size:48px;line-height:1.15;color:#221E3A}
+  #sub{position:absolute;left:0;right:0;top:1600px;display:flex;justify-content:center;padding:0 60px}
+  #sub span{font-size:62px;line-height:1.25;padding:20px 40px;text-align:center;max-width:960px}
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="bubbles" width="1080" height="1920"></canvas>
+  <div id="shadow"></div>
+  <canvas id="cv" width="1080" height="1920"></canvas>
+  <div id="title" class="pill">SECRETS DU CORPS &middot; PARTIE 1</div>
+  <div id="cards"></div>
+  <div id="sub"><span class="pill"></span></div>
+</div>
+<script type="module">
+import * as THREE from './node_modules/three/build/three.module.js';
+
+const C={orange:0xFF8A3D,orangeD:0xE26826,belly:0xFFC48C,highlight:0xFFAA64,green:0x2EC48C,
+  greenD:0x1E9669,ink:0x221E3A,white:0xFFFFFF,cheek:0xFF6E6E,mouth:0x781E32,tongue:0xFF7882};
+const gt=new Uint8Array([150,150,150,255,215,215,215,255,255,255,255,255]);
+const grad=new THREE.DataTexture(gt,3,1);grad.minFilter=grad.magFilter=THREE.NearestFilter;grad.needsUpdate=true;
+const M=(c,o={})=>new THREE.MeshToonMaterial(Object.assign({color:c,gradientMap:grad},o));
+const RX=2.5,RY=3.3,RZ=2.15;
+const surfZ=(x,y)=>RZ*Math.sqrt(Math.max(0,1-(x/RX)**2-(y/RY)**2));
+
+const P={};                                  // handles on the animated parts
+const pipo=new THREE.Group();
+
+// --- body (vertex colours: belly + highlight, exactly as the model sheet) ---
+{
+  const geo=new THREE.SphereGeometry(1,192,144),pos=geo.attributes.position,col=[];
+  const cO=new THREE.Color(C.orange),cB=new THREE.Color(C.belly),cH=new THREE.Color(C.highlight);
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)*RX,y=pos.getY(i)*RY,z=pos.getZ(i)*RZ;let c=cO;
+    if(z>0.3&&(x/(0.62*RX))**2+((y+0.465*RY)/(0.415*RY))**2<1)c=cB;
+    else if(z>0.6&&((x+0.335*RX)/(0.285*RX))**2+((y-0.665*RY)/(0.215*RY))**2<1)c=cH;
+    col.push(c.r,c.g,c.b);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  const body=new THREE.Mesh(geo,M(0xffffff,{vertexColors:true}));
+  body.scale.set(RX,RY,RZ);pipo.add(body);
+}
+// --- scarf ring + flap ---
+{
+  const sy=-0.39,k=Math.sqrt(1-(sy/RY)**2);
+  const ring=new THREE.EllipseCurve(0,0,RX*k+0.06,RZ*k+0.06,0,Math.PI*2);
+  const pts=ring.getPoints(128).map(p=>new THREE.Vector3(p.x,sy,p.y));
+  pipo.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),200,0.34,20,true),M(C.green)));
+  const flap=new THREE.Group();
+  const fb=new THREE.Mesh(new THREE.BoxGeometry(0.66,1.32,0.07),M(C.greenD));fb.position.y=-0.66;flap.add(fb);
+  for(let s=0;s<3;s++){const st=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.08,0.02),M(C.green));
+    st.position.set(0,-0.42-s*0.32,0.045);flap.add(st);}
+  flap.position.set(1.1,-0.62,surfZ(1.1,-0.62)+0.12);flap.rotation.x=0.29;
+  pipo.add(flap);P.flap=flap;
+}
+// --- eyes, glasses, cheeks ---
+P.pupils=[];P.lids=[];P.eyeOpen=[];
+{
+  const ey=1.45;
+  for(const sx of[-1,1]){
+    const ex=sx*0.82,ez=surfZ(ex,ey),eye=new THREE.Group();
+    eye.position.set(ex,ey,ez);
+    eye.rotation.y=Math.atan2(ex/(RX*RX),ez/(RZ*RZ));
+    eye.rotation.x=-Math.atan2(ey/(RY*RY),ez/(RZ*RZ))*0.6;
+    const open=new THREE.Group();
+    const wh=new THREE.Mesh(new THREE.SphereGeometry(0.62,40,28),M(C.white));wh.scale.z=0.35;open.add(wh);
+    const pu=new THREE.Mesh(new THREE.SphereGeometry(0.30,28,20),M(C.ink));pu.scale.z=0.35;pu.position.set(0,-0.06,0.2);open.add(pu);
+    const hl=new THREE.Mesh(new THREE.SphereGeometry(0.075,14,10),M(C.white));hl.position.set(0.05,0.02,0.3);open.add(hl);
+    const lid=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.06,10,28,Math.PI*0.8),M(C.ink));
+    lid.rotation.z=Math.PI+Math.PI*0.1;lid.position.set(0,0.12,0.18);lid.visible=false;
+    eye.add(open);eye.add(lid);pipo.add(eye);
+    P.pupils.push(pu);P.lids.push(lid);P.eyeOpen.push(open);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.80,0.055,10,48),M(C.ink));rim.position.z=0.2;eye.add(rim);
+    const cx=sx*1.5,cy=0.4,cz=surfZ(cx,cy);
+    const ch=new THREE.Mesh(new THREE.CircleGeometry(0.3,28),M(C.cheek,{side:THREE.DoubleSide}));
+    ch.scale.y=0.5;ch.position.set(cx,cy,cz+0.02);ch.lookAt(cx*2.2,cy*1.3,cz*2.2+0.3);pipo.add(ch);
+  }
+  const br=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.05,10,20,Math.PI*0.7),M(C.ink));
+  br.position.set(0,ey-0.02,surfZ(0,ey)+0.22);br.rotation.z=Math.PI*0.15;pipo.add(br);
+}
+// --- mouth: smile (closed) + open mouth with tongue ---
+{
+  const my=0.30,mz=surfZ(0,my);
+  const sm=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.065,10,32,Math.PI*0.78),M(C.ink));
+  sm.rotation.z=Math.PI+Math.PI*0.11;sm.position.set(0,my+0.18,mz+0.02);pipo.add(sm);P.smile=sm;
+  const mo=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),M(C.mouth));
+  mo.position.set(0,my-0.15,mz-0.02);mo.visible=false;pipo.add(mo);P.mouth=mo;
+  const tg=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),M(C.tongue));
+  tg.visible=false;pipo.add(tg);P.tongue=tg;P.my=my;P.mz=mz;
+}
+// --- arms (down + raised variant) and feet ---
+P.armsDown=new THREE.Group();P.armUp=new THREE.Group();
+{
+  const build=(sx,angle,grp,finger)=>{
+    const sh=new THREE.Vector3(sx*2.15,-0.40,0.25),r=angle*Math.PI/180;
+    const d=new THREE.Vector3(sx*Math.cos(r),-Math.sin(r),0.15).normalize(),L=1.5;
+    const hand=sh.clone().addScaledVector(d,L);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.23,0.23,L,20),M(C.orangeD));
+    arm.position.copy(sh.clone().addScaledVector(d,L/2));
+    arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);grp.add(arm);
+    const hd=new THREE.Mesh(new THREE.SphereGeometry(0.38,28,20),M(C.orange));hd.position.copy(hand);grp.add(hd);
+    if(finger){const f=new THREE.Mesh(new THREE.CapsuleGeometry(0.1,0.55,6,10),M(C.orange));
+      f.position.copy(hand).add(new THREE.Vector3(0,0.5,0));grp.add(f);}
+  };
+  build(-1,65,P.armsDown,false);build(1,65,P.armsDown,false);
+  build(-1,65,P.armUp,false);build(1,-60,P.armUp,true);
+  P.armUp.visible=false;pipo.add(P.armsDown);pipo.add(P.armUp);
+  for(const sx of[-1,1]){const f=new THREE.Mesh(new THREE.SphereGeometry(1,32,20),M(C.orangeD));
+    f.scale.set(0.7,0.3,0.9);f.position.set(sx*0.95,-3.0,0.45);pipo.add(f);}
+}
+
+const scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff,0xb8c4d8,1.45));
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(-4,6,8);scene.add(key);
+const rim=new THREE.DirectionalLight(0xffffff,0.6);rim.position.set(5,3,-6);scene.add(rim);
+scene.add(pipo);
+// 95 px per unit: body centre lands at y = 1050 px, body width ~475 px
+const cam=new THREE.PerspectiveCamera(30,1080/1920,0.1,200);
+cam.position.set(0,0.947,37.7);cam.lookAt(0,0.947,0);
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('cv'),antialias:true,alpha:true});
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(1);renderer.setSize(1080,1920,false);
+
+// ---------- background bubbles (deterministic) ----------
+const bctx=document.getElementById('bubbles').getContext('2d');
+const BUB=[];let seed=7;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+for(let i=0;i<16;i++)BUB.push({x:rnd()*1080,y:rnd()*1920,r:30+rnd()*70,sp:14+rnd()*26,ph:rnd()*6.3,a:.10+rnd()*.16});
+function drawBubbles(t){
+  bctx.clearRect(0,0,1080,1920);
+  for(const b of BUB){
+    const y=((b.y-t*b.sp)%2100+2100)%2100-90, x=b.x+Math.sin(t*0.6+b.ph)*18;
+    bctx.beginPath();bctx.arc(x,y,b.r,0,6.2832);
+    bctx.fillStyle=`rgba(255,255,255,${b.a})`;bctx.fill();
+    bctx.lineWidth=3;bctx.strokeStyle=`rgba(255,255,255,${b.a+.12})`;bctx.stroke();
+  }
+}
+
+// ---------- timeline data (injected by the renderer) ----------
+const DATA=window.__DATA;
+const subEl=document.querySelector('#sub span'), cardsEl=document.getElementById('cards');
+let lastSub=null, lastCards='';
+function layoutCards(t){
+  const on=DATA.cards.filter(c=>t>=c.start&&t<c.end);
+  const key=on.map(c=>c.n).join(',');
+  if(key!==lastCards){
+    lastCards=key;
+    cardsEl.innerHTML=on.map(c=>`<div class="card" data-s="${c.start}">
+      <div class="num" style="background:${c.color}">${c.n}</div><div class="ctext">${c.text}</div></div>`).join('');
+  }
+  for(const el of cardsEl.children){                       // pop-in
+    const p=Math.min(1,(t-parseFloat(el.dataset.s))/0.32);
+    const e=p>=1?1:1+0.32*Math.sin(Math.PI*p)*(1-p)-0.6*(1-p)*(1-p);
+    el.style.transform=`scale(${Math.max(0,e).toFixed(3)})`;
+    el.style.opacity=Math.min(1,p*2.2).toFixed(2);
+  }
+}
+window.renderAt=function(t){
+  const f=Math.min(DATA.env.length-1,Math.round(t*30));
+  const amp=DATA.env[f];
+  drawBubbles(t);
+  // subtitle
+  const s=DATA.subs.find(x=>t>=x.start&&t<x.end);
+  const txt=s?s.text:'';
+  if(txt!==lastSub){lastSub=txt;subEl.textContent=txt;subEl.style.visibility=txt?'visible':'hidden';}
+  layoutCards(t);
+  // idle: float, breathing, pop entrance
+  const pop=t<0.55?Math.min(1,t/0.45):1;
+  const back=pop>=1?1:1-Math.pow(1-pop,3)*(1-1.9*Math.sin(Math.PI*pop*0.9));
+  const sq=1+0.025*Math.sin(t*6.4), inv=1/Math.sqrt(sq);
+  pipo.position.y=Math.sin(t*3.2)*0.105;
+  pipo.scale.set(inv*back,sq*back,inv*back);
+  document.getElementById('shadow').style.width=(360-Math.sin(t*3.2)*26)+'px';
+  // gaze + blink
+  const gx=0.084*Math.sin(t*2*Math.PI/7);
+  P.pupils.forEach(p=>p.position.x=gx);
+  const blink=(t%3.4)<0.15;
+  P.lids.forEach(l=>l.visible=blink);P.eyeOpen.forEach(o=>o.visible=!blink);
+  // scarf flap sway
+  P.flap.rotation.z=0.06+0.085*Math.sin(t*5);
+  // lip-sync driven by the voice track's own loudness
+  const open=amp>0.10;
+  P.smile.visible=!open;P.mouth.visible=open;P.tongue.visible=open;
+  if(open){
+    const o=0.18+0.34*amp;
+    P.mouth.scale.set(0.46+0.08*amp,o,0.12);
+    P.mouth.position.set(0,P.my-0.04-o*0.55,P.mz-0.02);
+    P.tongue.scale.set(0.26,0.11,0.10);
+    P.tongue.position.set(0,P.my-0.07-o*0.95,P.mz+0.10);
+  }
+  // raised arm while a card is on screen
+  const up=DATA.cards.some(c=>t>=c.start+0.1&&t<c.end-0.2);
+  P.armUp.visible=up;P.armsDown.visible=!up;
+  renderer.render(scene,cam);
+};
+window.__ready=true;
+</script></body></html>

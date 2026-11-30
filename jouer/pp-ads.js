@@ -1,4 +1,4 @@
-/* Pixel Pulse : publicités des jeux (Google AdSense, H5 Games Ads / Ad Placement API)
+/* Volkaz : publicités des jeux (Google AdSense, H5 Games Ads / Ad Placement API)
    - PPAds.reward(nom, cb) : pub récompensée. cb(true) = donner le bonus.
      Si aucune pub n'est disponible (compte pas encore validé, bloqueur de pub…), le bonus est offert quand même.
    - PPAds.inter(nom) : pub plein écran à un moment de pause (Google limite la fréquence).

@@ -1,4 +1,4 @@
-# Pixel Pulse
+# Volkaz
 
 Jeux gratuits en ligne : horreur, tycoons et puzzles zen.
 

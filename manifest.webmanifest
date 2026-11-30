@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Pixel Pulse · Jeux gratuits",
-  "short_name": "Pixel Pulse",
+  "name": "Volkaz · Jeux gratuits",
+  "short_name": "Volkaz",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/",
@@ -41,7 +41,7 @@
       "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Accueil Pixel Pulse"
+      "label": "Accueil Volkaz"
     },
     {
       "src": "/img/app/phone-2.png",
@@ -76,7 +76,7 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Pixel Pulse sur ordinateur"
+      "label": "Volkaz sur ordinateur"
     }
   ],
   "shortcuts": [

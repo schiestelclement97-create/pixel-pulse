@@ -811,7 +811,7 @@ body.lowfx .fm.ready b{animation:none}
 
 
 /* ===================== plateforme ===================== */
-/* site Pixel Pulse : les pubs passent par pp-ads.js (même interface que le SDK) */
+/* site Volkaz : les pubs passent par pp-ads.js (même interface que le SDK) */
 let CG=(window.PPAds?{ad:{requestAd:(t,c)=>PPAds.reward("forge_"+t,ok=>{try{ok?c.adFinished&&c.adFinished():c.adError&&c.adError();}catch(e){}})}}:null), CGenv="disabled";
 const adsReady=()=>!!(CG&&CG.ad);
 function cgGame(fn){try{if(CG&&CG.game&&typeof CG.game[fn]==="function")CG.game[fn]();}catch(e){}}

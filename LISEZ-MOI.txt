@@ -1,4 +1,4 @@
-PIXEL PULSE - MODE D'EMPLOI
+VOLKAZ - MODE D'EMPLOI
 ===========================
 
 Le site est en ligne sur https://playpixelpulsing.fr (hebergement GitHub Pages, depot "pixel-pulse").

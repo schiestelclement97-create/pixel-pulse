@@ -1,4 +1,4 @@
-/* Sainte-Agathe : Hôpital Hanté — version web (Pixel Pulse). Jeu solo en 1re personne. */
+/* Sainte-Agathe : Hôpital Hanté — version web (Volkaz). Jeu solo en 1re personne. */
 'use strict';
 (function () {
   const T = THREE, $ = (s) => document.querySelector(s), R = Math.random;
@@ -1049,7 +1049,7 @@
     buildGuide();
     Object.assign(P, { x: -104, y: 0.2, z: 0 }); camUpdate(0); updateLamps(0); updateLightPool();
     if (LANG === 'en' && (typeof SA_EN !== 'undefined')) {
-      document.documentElement.lang = 'en'; document.title = 'Sainte-Agathe: Haunted Hospital · Pixel Pulse';
+      document.documentElement.lang = 'en'; document.title = 'Sainte-Agathe: Haunted Hospital · Volkaz';
       for (const id in SA_EN.UI) { const el = document.getElementById(id); if (el) el.innerHTML = SA_EN.UI[id]; }
       for (const [sel, txt] of SA_EN.SEL) { const els = document.querySelectorAll(sel); els.forEach((el, i) => { const t = Array.isArray(txt) ? txt[i] : txt; if (t != null) el.textContent = t; }); }
       $('#q-btn').innerHTML = 'Graphics: <span id="q-t"></span>'; $('#guide-x') && buildGuide();

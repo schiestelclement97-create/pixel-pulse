@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;width:1080px;height:1920px;overflow:hidden;background:#101828}
+  #stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#101828}
+  #cv,#fx{position:absolute;inset:0;width:1080px;height:1920px}
+  .pill{font-family:Poppins,"Trebuchet MS",sans-serif;font-weight:700;border-radius:99px}
+  #title{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#FFD93D;color:#2B2250;
+    font-size:44px;letter-spacing:.05em;padding:20px 44px;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  #ep{position:absolute;left:50%;top:170px;transform:translateX(-50%);background:#2F6BE8;color:#fff;
+    font-size:30px;letter-spacing:.14em;padding:12px 30px;white-space:nowrap}
+  #sub{position:absolute;left:0;right:0;top:1560px;display:flex;justify-content:center;padding:0 60px}
+  #sub span{background:rgba(20,16,40,.82);color:#fff;font-size:64px;line-height:1.22;padding:22px 42px;
+    text-align:center;max-width:940px}
+  #moral{position:absolute;left:60px;right:60px;top:1215px;text-align:center;
+    font-family:Poppins,"Trebuchet MS",sans-serif;font-weight:700;font-size:48px;line-height:1.25;
+    color:#FFD93D;text-shadow:0 6px 22px rgba(0,0,0,.6);opacity:0}
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1080" height="1920"></canvas>
+  <canvas id="fx" width="1080" height="1920"></canvas>
+  <div id="title" class="pill">LES HISTOIRES DE L&Eacute;O</div>
+  <div id="ep" class="pill">&Eacute;PISODE 1</div>
+  <div id="moral">Quand on respire doucement,<br>la peur devient toute petite.</div>
+  <div id="sub"><span class="pill"></span></div>
+</div>
+<script type="module">
+import * as THREE from './node_modules/three/build/three.module.js';
+
+/* ============ FICHE PERSONNAGE : LEO ============
+   Hauteur totale 5,9 u — tete = 29 % (style 3D cute).
+   Peau #F6C9A0 / ombre #E5A97E · cheveux #5B3620 · casquette #2F6BE8 (visiere #2456C0)
+   t-shirt #FFD93D (ourlet #F2BE1A) · short #3A5FC0 · baskets #F4F6FA (semelle #CBD3E2)
+   joues #FF8E8E · encre #221E3A. Casquette portee a l'endroit (la version ado la porte a l'envers).
+   Regles : la casquette ne quitte jamais la tete, le t-shirt reste jaune uni,
+   pas de bouche ouverte criarde, jamais d'expression de terreur.                              */
+const C={skin:0xF6C9A0,skinD:0xE5A97E,hair:0x5B3620,cap:0x2F6BE8,capD:0x2456C0,
+  tee:0xFFD93D,teeD:0xF2BE1A,short:0x3A5FC0,shoe:0xF4F6FA,sole:0xCBD3E2,
+  cheek:0xFF8E8E,ink:0x221E3A,white:0xFFFFFF,mouth:0x8A2E44};
+
+const gt=new Uint8Array([168,168,168,255,222,222,222,255,255,255,255,255]);
+const grad=new THREE.DataTexture(gt,3,1);grad.minFilter=grad.magFilter=THREE.NearestFilter;grad.needsUpdate=true;
+const M=(c,o={})=>new THREE.MeshToonMaterial(Object.assign({color:c,gradientMap:grad},o));
+const B=(c,o={})=>new THREE.MeshBasicMaterial(Object.assign({color:c},o));
+const rbox=(w,h,d,r=0.2)=>{ // boite arrondie bon marche : boite + 12 capsules serait lourd -> sphere scalee
+  const g=new THREE.BoxGeometry(w,h,d,1,1,1);return g;};
+
+const P={};
+const leo=new THREE.Group();
+
+// ---- jambes + baskets ----
+for(const sx of[-1,1]){
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.30,0.95,8,16),M(C.skin));
+  leg.position.set(sx*0.42,-1.75,0);leo.add(leg);
+  const sh=new THREE.Mesh(new THREE.SphereGeometry(1,28,18),M(C.shoe));
+  sh.scale.set(0.42,0.26,0.62);sh.position.set(sx*0.42,-2.32,0.14);leo.add(sh);
+  const so=new THREE.Mesh(new THREE.SphereGeometry(1,24,14),M(C.sole));
+  so.scale.set(0.43,0.09,0.63);so.position.set(sx*0.42,-2.46,0.14);leo.add(so);
+}
+// ---- short ----
+{
+  const s=new THREE.Mesh(new THREE.SphereGeometry(1,32,22),M(C.short));
+  s.scale.set(0.86,0.52,0.60);s.position.set(0,-1.05,0);leo.add(s);
+}
+// ---- torse (t-shirt) ----
+{
+  const t=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),M(C.tee));
+  t.scale.set(0.95,1.05,0.70);t.position.set(0,0.05,0);leo.add(t);P.torso=t;
+  const hem=new THREE.Mesh(new THREE.TorusGeometry(0.80,0.085,10,40),M(C.teeD));
+  hem.rotation.x=Math.PI/2;hem.position.set(0,-0.80,0);hem.scale.set(1,1,0.78);leo.add(hem);
+  const col=new THREE.Mesh(new THREE.TorusGeometry(0.40,0.075,10,32),M(C.teeD));
+  col.rotation.x=Math.PI/2;col.position.set(0,0.98,0.02);col.scale.set(1,1,0.8);leo.add(col);
+}
+// ---- bras : 3 poses (le long du corps / serres contre soi / un bras leve) ----
+P.armsDown=new THREE.Group();P.armsHug=new THREE.Group();P.armUp=new THREE.Group();
+{
+  const build=(sx,ang,fwd,grp)=>{
+    const sh=new THREE.Vector3(sx*0.88,0.55,0.05);
+    const r=ang*Math.PI/180,d=new THREE.Vector3(sx*Math.cos(r),-Math.sin(r),fwd).normalize(),L=1.25;
+    const a=new THREE.Mesh(new THREE.CapsuleGeometry(0.21,L-0.1,8,14),M(C.skin));
+    a.position.copy(sh.clone().addScaledVector(d,L/2));
+    a.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);grp.add(a);
+    const slv=new THREE.Mesh(new THREE.SphereGeometry(0.30,20,14),M(C.tee));
+    slv.position.copy(sh.clone().addScaledVector(d,0.18));grp.add(slv);
+    const h=new THREE.Mesh(new THREE.SphereGeometry(0.28,24,16),M(C.skin));
+    h.position.copy(sh.clone().addScaledVector(d,L+0.06));grp.add(h);
+  };
+  const hug=(sx,grp)=>{
+    const sh=new THREE.Vector3(sx*0.88,0.55,0.05);
+    const d=new THREE.Vector3(-sx*0.92,0.26,0.46).normalize(),L=1.32;
+    const a=new THREE.Mesh(new THREE.CapsuleGeometry(0.21,L-0.1,8,14),M(C.skin));
+    a.position.copy(sh.clone().addScaledVector(d,L/2));
+    a.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);grp.add(a);
+    const slv=new THREE.Mesh(new THREE.SphereGeometry(0.30,20,14),M(C.tee));
+    slv.position.copy(sh.clone().addScaledVector(d,0.16));grp.add(slv);
+    const h=new THREE.Mesh(new THREE.SphereGeometry(0.27,24,16),M(C.skin));
+    h.position.copy(sh.clone().addScaledVector(d,L+0.04));grp.add(h);
+  };
+  build(-1,72,0.10,P.armsDown); build(1,72,0.10,P.armsDown);
+  hug(-1,P.armsHug);            hug(1,P.armsHug);
+  build(-1,72,0.10,P.armUp);    build(1,-58,0.30,P.armUp);
+  P.armsHug.visible=false;P.armUp.visible=false;
+  leo.add(P.armsDown,P.armsHug,P.armUp);
+}
+// ---- tete ----
+const head=new THREE.Group();head.position.set(0,2.05,0);leo.add(head);P.head=head;
+{
+  const h=new THREE.Mesh(new THREE.SphereGeometry(1.45,64,44),M(C.skin));
+  h.scale.set(1,0.96,0.95);head.add(h);
+  const ear=(sx)=>{const e=new THREE.Mesh(new THREE.SphereGeometry(0.26,20,14),M(C.skinD));
+    e.scale.set(0.5,0.9,0.8);e.position.set(sx*1.42,-0.05,0);head.add(e);};
+  ear(-1);ear(1);
+  // cheveux : meches sous la casquette
+  for(let i=0;i<9;i++){const a=(-0.9+i*0.225);
+    const t=new THREE.Mesh(new THREE.SphereGeometry(0.28,16,12),M(C.hair));
+    t.scale.set(1,0.62,0.6);
+    t.position.set(Math.sin(a)*1.26,0.30-Math.abs(a)*0.14,Math.cos(a)*1.26);head.add(t);}
+  const nap=new THREE.Mesh(new THREE.SphereGeometry(0.75,22,16),M(C.hair));
+  nap.scale.set(1,0.5,0.45);nap.position.set(0,0.12,-1.25);head.add(nap);
+  // casquette
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(1.50,48,32,0,Math.PI*2,0,Math.PI*0.52),M(C.cap));
+  cap.scale.set(1,0.92,0.97);cap.position.y=0.30;head.add(cap);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(1.455,0.075,10,56),M(C.capD));
+  band.rotation.x=Math.PI/2;band.position.y=0.34;band.scale.set(1,1,0.97);head.add(band);
+  const but=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10),M(C.capD));
+  but.position.set(0,1.70,0);head.add(but);
+  const vis=new THREE.Mesh(new THREE.CylinderGeometry(1.22,1.22,0.12,40,1,false,Math.PI*0.70,Math.PI*0.60),M(C.capD));
+  vis.position.set(0,0.34,0.46);vis.rotation.x=-0.18;vis.scale.set(1,1,1.22);head.add(vis);
+  // yeux
+  P.eyeOpen=[];P.lids=[];P.pupils=[];P.brows=[];
+  for(const sx of[-1,1]){
+    const g=new THREE.Group();g.position.set(sx*0.50,0.02,1.21);g.rotation.y=sx*0.16;head.add(g);
+    const open=new THREE.Group();
+    const w=new THREE.Mesh(new THREE.SphereGeometry(0.33,32,22),M(C.white));w.scale.z=0.45;open.add(w);
+    const p=new THREE.Mesh(new THREE.SphereGeometry(0.175,24,16),M(C.ink));p.scale.z=0.45;p.position.set(0,-0.02,0.17);open.add(p);
+    const hl=new THREE.Mesh(new THREE.SphereGeometry(0.055,12,8),B(C.white));hl.position.set(0.07,0.09,0.26);open.add(hl);
+    const lid=new THREE.Mesh(new THREE.TorusGeometry(0.235,0.045,8,24,Math.PI*0.9),M(C.ink));
+    lid.rotation.z=Math.PI*1.05;lid.position.set(0,0.05,0.16);lid.visible=false;
+    g.add(open,lid);P.eyeOpen.push(open);P.lids.push(lid);P.pupils.push(p);
+    const br=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.075,0.07),M(C.hair));
+    br.position.set(sx*0.50,0.46,1.30);br.rotation.z=sx*0.10;head.add(br);P.brows.push(br);
+    const ch=new THREE.Mesh(new THREE.CircleGeometry(0.21,24),M(C.cheek,{side:THREE.DoubleSide}));
+    ch.scale.y=0.60;ch.position.set(sx*0.92,-0.38,1.05);ch.lookAt(sx*2.2,-0.5,2.4);head.add(ch);
+  }
+  // nez
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.14,18,12),M(C.skinD));
+  nose.position.set(0,-0.22,1.40);nose.scale.set(1,0.85,0.9);head.add(nose);
+  // bouche : sourire / petit rond / grand sourire
+  const sm=new THREE.Mesh(new THREE.TorusGeometry(0.26,0.045,8,26,Math.PI*0.8),M(C.ink));
+  sm.rotation.z=Math.PI*1.10;sm.position.set(0,-0.62,1.26);head.add(sm);P.smile=sm;
+  const big=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),M(C.mouth));
+  big.scale.set(0.30,0.17,0.12);big.position.set(0,-0.66,1.24);big.visible=false;head.add(big);P.big=big;
+  const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),M(C.mouth));
+  o.scale.set(0.12,0.15,0.09);o.position.set(0,-0.66,1.28);o.visible=false;head.add(o);P.o=o;
+}
+leo.position.set(2.25,-0.18,-1.2);
+leo.rotation.y=-0.16;
+
+/* ================= LA CHAMBRE ================= */
+const room=new THREE.Group();
+{
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(26,20),M(0xC19A6B));
+  floor.rotation.x=-Math.PI/2;floor.position.set(0,-2.52,-1);room.add(floor);
+  const rug=new THREE.Mesh(new THREE.CircleGeometry(3.1,40),M(0x7FBEA8));
+  rug.rotation.x=-Math.PI/2;rug.position.set(1.9,-2.49,-0.4);room.add(rug);
+  const rug2=new THREE.Mesh(new THREE.RingGeometry(2.1,2.5,40),M(0xE9F3EC,{side:THREE.DoubleSide}));
+  rug2.rotation.x=-Math.PI/2;rug2.position.set(1.9,-2.47,-0.4);room.add(rug2);
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(26,16),M(0xA9C7DE));
+  wall.position.set(0,5.48,-7);room.add(wall);
+  const wainscot=new THREE.Mesh(new THREE.PlaneGeometry(26,2.2),M(0x8FB3CE));
+  wainscot.position.set(0,-1.42,-6.96);room.add(wainscot);
+  const side=new THREE.Mesh(new THREE.PlaneGeometry(20,16),M(0x97B8D2));
+  side.rotation.y=Math.PI/2;side.position.set(-8.6,5.48,-1);room.add(side);
+  // fenetre
+  const wx=3.9,wy=2.6;
+  const sky=new THREE.Mesh(new THREE.PlaneGeometry(3.5,3.1),B(0x16244C));
+  sky.position.set(wx,wy,-6.93);room.add(sky);
+  const moon=new THREE.Mesh(new THREE.CircleGeometry(0.46,32),B(0xFFF3C4));
+  moon.position.set(wx+0.85,wy+0.85,-6.90);room.add(moon);
+  let sd=11;const rr=()=>(sd=(sd*1103515245+12345)&0x7fffffff)/0x7fffffff;
+  for(let i=0;i<22;i++){const s=new THREE.Mesh(new THREE.CircleGeometry(0.035+rr()*0.05,8),B(0xFFFFFF));
+    s.position.set(wx-1.6+rr()*3.2,wy-1.4+rr()*2.8,-6.89);room.add(s);}
+  for(const[a,b,w,h]of[[0,0,3.7,0.17],[0,1.62,3.7,0.17],[0,-1.62,3.7,0.17],[-1.80,0,0.17,3.4],[1.80,0,0.17,3.4],[0,0,0.14,3.3]]){
+    const f=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.22),M(0xF4F6FA));
+    f.position.set(wx+a,wy+b,-6.85);room.add(f);}
+  const sill=new THREE.Mesh(new THREE.BoxGeometry(4.1,0.22,0.5),M(0xF4F6FA));
+  sill.position.set(wx,wy-1.76,-6.72);room.add(sill);
+  // lit
+  const bed=new THREE.Group();bed.position.set(-4.0,0,-2.6);
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(3.3,1.0,6.2),M(0xB5793F));
+  frame.position.set(0,-2.0,0);bed.add(frame);
+  const mat=new THREE.Mesh(new THREE.BoxGeometry(3.15,0.62,6.0),M(0xFBF6EC));
+  mat.position.set(0,-1.2,0);bed.add(mat);
+  const hb=new THREE.Mesh(new THREE.BoxGeometry(3.5,2.0,0.34),M(0x9C5F2E));
+  hb.position.set(0,-1.1,-3.1);bed.add(hb);
+  const blanket=new THREE.Mesh(new THREE.SphereGeometry(1,40,26),M(0x4FA3E3));
+  blanket.scale.set(1.62,0.72,2.05);blanket.position.set(0,-0.80,-0.60);bed.add(blanket);
+  const fold=new THREE.Mesh(new THREE.BoxGeometry(3.24,0.30,0.8),M(0xBFE3F7));
+  fold.position.set(0,-0.22,-2.45);fold.rotation.x=0.12;bed.add(fold);
+  const pil=new THREE.Mesh(new THREE.SphereGeometry(1,28,18),M(0xFFFFFF));
+  pil.scale.set(1.25,0.40,0.70);pil.position.set(0,-0.58,-2.95);pil.rotation.x=-0.22;bed.add(pil);
+  room.add(bed);P.bed=bed;
+  // table de nuit + veilleuse etoile
+  const tab=new THREE.Group();tab.position.set(-1.1,0,-4.4);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.22,1.5),M(0xD8A86A));
+  top.position.set(0,-0.95,0);tab.add(top);
+  const bodyT=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.4,1.3),M(0xC08E52));
+  bodyT.position.set(0,-1.75,0);tab.add(bodyT);
+  room.add(tab);
+  const starShape=new THREE.Shape();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?0.22:0.52;
+    const x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}
+  starShape.closePath();
+  const star=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape,{depth:0.18,bevelEnabled:true,bevelSize:0.05,bevelThickness:0.05,bevelSegments:2}),
+    B(0xBFC7D8));
+  star.position.set(-1.1,-0.35,-4.3);room.add(star);P.star=star;
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.28,0.22,16),M(0xE9EDF4));
+  foot.position.set(-1.1,-0.80,-4.3);room.add(foot);
+  // lampe de plafond
+  const cord=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,3.0,8),M(0x6A6A78));
+  cord.position.set(1.1,10.4,-3.2);room.add(cord);
+  const shade=new THREE.Mesh(new THREE.ConeGeometry(1.25,1.0,28,1,true),M(0xFFE9B8,{side:THREE.DoubleSide}));
+  shade.position.set(1.1,8.6,-3.2);room.add(shade);
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.30,18,12),B(0xFFF6D8));
+  bulb.position.set(1.1,8.25,-3.2);room.add(bulb);P.bulb=bulb;
+  // poster + etagere pour habiller le mur
+  const poster=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.9),M(0xFFD93D));
+  poster.position.set(-3.6,3.4,-6.92);room.add(poster);
+  const rocket=new THREE.Mesh(new THREE.ConeGeometry(0.45,1.5,18),M(0xFF6B6B));
+  rocket.position.set(-3.6,3.5,-6.80);room.add(rocket);
+  const shelf=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.18,0.6),M(0xD8A86A));
+  shelf.position.set(-0.2,1.9,-6.6);room.add(shelf);
+  for(let i=0;i<3;i++){const bk=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.9,0.5),M([0xFF6B6B,0x4FA3E3,0x7FBEA8][i]));
+    bk.position.set(-1.1+i*0.34,2.44,-6.6);room.add(bk);}
+}
+const scene=new THREE.Scene();
+scene.add(room,leo);
+
+/* ================= LUMIERES ================= */
+const hemi=new THREE.HemisphereLight(0xffffff,0x2A3A6E,0.9);scene.add(hemi);
+const lamp=new THREE.PointLight(0xFFD9A0,1.0,30,1.6);lamp.position.set(1.1,6.6,-3.2);scene.add(lamp);
+const moonL=new THREE.DirectionalLight(0x9FC0FF,0.3);moonL.position.set(5,5,-2);scene.add(moonL);
+const nightL=new THREE.PointLight(0xFFB75E,0,22,1.8);nightL.position.set(-1.1,-0.2,-4.0);scene.add(nightL);
+const fill=new THREE.DirectionalLight(0xBFD4FF,0.15);fill.position.set(-2,4,10);scene.add(fill);
+
+const cam=new THREE.PerspectiveCamera(34,1080/1920,0.1,200);
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('cv'),antialias:true});
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setPixelRatio(1);renderer.setSize(1080,1920,false);
+renderer.setClearColor(0x101828,1);
+
+/* ============ POUSSIERES / ETOILES FLOTTANTES (canvas 2D) ============ */
+const fx=document.getElementById('fx').getContext('2d');
+const MOTE=[];let sd2=29;const r2=()=>(sd2=(sd2*1103515245+12345)&0x7fffffff)/0x7fffffff;
+for(let i=0;i<26;i++)MOTE.push({x:r2()*1080,y:r2()*1920,r:2+r2()*4,sp:6+r2()*14,ph:r2()*6.3,a:.18+r2()*.35});
+function drawFx(t,glow){
+  fx.clearRect(0,0,1080,1920);
+  for(const m of MOTE){
+    const y=((m.y-t*m.sp)%2100+2100)%2100-90,x=m.x+Math.sin(t*0.5+m.ph)*22;
+    fx.beginPath();fx.arc(x,y,m.r,0,6.2832);
+    fx.fillStyle=`rgba(255,240,200,${(m.a*glow).toFixed(3)})`;fx.fill();
+  }
+}
+
+/* ================= DEROULE ================= */
+const DATA=window.__DATA;                 // {subs, sents, scenes}
+const SC=DATA.scenes;                     // [{n, start, end}]
+const subEl=document.querySelector('#sub span'),moralEl=document.getElementById('moral');
+let lastSub=null;
+const ease=p=>p<=0?0:p>=1?1:p*p*(3-2*p);
+const sceneAt=t=>{let n=1;for(const s of SC)if(t>=s.start)n=s.n;return n;};
+// progression douce entre deux scenes
+function blend(t){
+  for(let i=0;i<SC.length-1;i++){
+    const b=SC[i+1].start;
+    if(t>=b-0.45&&t<b+0.45)return{from:SC[i].n,to:SC[i+1].n,k:ease((t-(b-0.45))/0.9)};
+  }
+  const n=sceneAt(t);return{from:n,to:n,k:1};
+}
+const CAM={
+ 1:{p:[0.6,1.9,18.4],l:[0.6,0.7,-2.6]},
+ 2:{p:[1.4,1.7,16.6],l:[1.6,0.6,-2.2]},
+ 3:{p:[1.7,1.5,15.2],l:[2.0,0.6,-1.8]},
+ 4:{p:[0.4,1.5,15.8],l:[0.2,0.2,-3.0]},
+ 5:{p:[-0.6,3.0,14.2],l:[-3.7,0.3,-3.2]},
+};
+const LIGHT={
+ 1:{hemi:1.75,lamp:4.2,moon:0.18,night:0.0,fill:0.34,bulb:0xFFF6D8,bg:0x3A4C70,glow:0.25,sky:0xFFEFD2},
+ 2:{hemi:0.11,lamp:0.0,moon:0.58,night:0.0,fill:0.30,bulb:0x3A3A46,bg:0x0C1226,glow:0.9,sky:0xBFD2FF},
+ 3:{hemi:0.13,lamp:0.0,moon:0.56,night:0.0,fill:0.32,bulb:0x3A3A46,bg:0x0C1226,glow:1.0,sky:0xBFD2FF},
+ 4:{hemi:0.34,lamp:0.0,moon:0.45,night:2.3,fill:0.15,bulb:0x3A3A46,bg:0x14182E,glow:0.8,sky:0xFFE3B8},
+ 5:{hemi:0.38,lamp:0.0,moon:0.42,night:2.1,fill:0.16,bulb:0x3A3A46,bg:0x14182E,glow:0.7,sky:0xFFE3B8},
+};
+const LEOP={ // pose : position, rotation y, bras, yeux, bouche
+ 1:{p:[2.25,-0.18,-1.2],ry:-0.16,arms:'down',eyes:'open',mouth:'smile'},
+ 2:{p:[2.35,-0.18,-0.6],ry:-0.10,arms:'hug', eyes:'wide',mouth:'o'},
+ 3:{p:[2.35,-0.18,-0.6],ry:-0.10,arms:'hug', eyes:'shut',mouth:'smile'},
+ 4:{p:[0.35,-0.18,-2.9],ry: 0.42,arms:'up',  eyes:'open',mouth:'smile'},
+ 5:{p:[-4.0,0.58,-3.60],ry: 0.20,arms:'down',eyes:'sleep',mouth:'smile'},
+};
+const V3=new THREE.Vector3(),V4=new THREE.Vector3();
+const lerp=(a,b,k)=>a+(b-a)*k;
+const col=(a,b,k)=>new THREE.Color(a).lerp(new THREE.Color(b),k);
+
+window.renderAt=function(t){
+  const {from,to,k}=blend(t);
+  const A=LIGHT[from],Bl=LIGHT[to];
+  hemi.intensity=lerp(A.hemi,Bl.hemi,k);
+  hemi.color.copy(col(A.sky,Bl.sky,k));
+  lamp.intensity=lerp(A.lamp,Bl.lamp,k);
+  moonL.intensity=lerp(A.moon,Bl.moon,k);
+  const pulse=1+0.06*Math.sin(t*2.4);
+  nightL.intensity=lerp(A.night,Bl.night,k)*pulse;
+  fill.intensity=lerp(A.fill,Bl.fill,k);
+  P.bulb.material.color.copy(col(A.bulb,Bl.bulb,k));
+  renderer.setClearColor(col(A.bg,Bl.bg,k),1);
+  const starOn=lerp(A.night,Bl.night,k)/2.3;
+  P.star.material.color.copy(col(0xBFC7D8,0xFFD36E,Math.min(1,starOn)));
+  P.star.rotation.z=Math.sin(t*0.7)*0.08;
+  P.star.scale.setScalar(1+0.05*starOn*Math.sin(t*2.4));
+
+  // camera
+  const ca=CAM[from],cb=CAM[to];
+  cam.position.set(lerp(ca.p[0],cb.p[0],k),lerp(ca.p[1],cb.p[1],k),lerp(ca.p[2],cb.p[2],k));
+  V4.set(lerp(ca.l[0],cb.l[0],k),lerp(ca.l[1],cb.l[1],k),lerp(ca.l[2],cb.l[2],k));
+  cam.position.x+=Math.sin(t*0.42)*0.08;cam.position.y+=Math.sin(t*0.33)*0.05;
+  cam.lookAt(V4);
+
+  // Leo : pose interpolee
+  const la=LEOP[from],lb=LEOP[to];
+  leo.position.set(lerp(la.p[0],lb.p[0],k),lerp(la.p[1],lb.p[1],k),lerp(la.p[2],lb.p[2],k));
+  leo.rotation.y=lerp(la.ry,lb.ry,k);
+  const pose=k<0.5?la:lb;
+  const sc=k<0.5?from:to;
+  P.armsDown.visible=pose.arms==='down';
+  P.armsHug.visible=pose.arms==='hug';
+  P.armUp.visible=pose.arms==='up';
+  // respiration : lente et ample pendant la scene 3 (c'est le coeur de l'histoire)
+  const br=sc===3?1+0.085*Math.sin((t-SC[2].start)*1.55):1+0.022*Math.sin(t*2.6);
+  P.torso.scale.set(0.95/Math.sqrt(br),1.05*br,0.70/Math.sqrt(br));
+  leo.position.y+=(sc===5?0.012:0.045)*Math.sin(t*2.2);
+  P.head.rotation.z=(sc===2?0.05*Math.sin(t*9):0)+0.02*Math.sin(t*1.7);
+  P.head.rotation.x=sc===5?0.16:(sc===2?0.10:0.02*Math.sin(t*1.3));
+  P.head.rotation.y=sc===4?-0.30:0.06*Math.sin(t*0.9);
+  // yeux
+  const blink=(t%4.1)<0.14;
+  let shut=pose.eyes==='shut'||pose.eyes==='sleep'&&(t>SC[4].start+3.4)||blink;
+  P.lids.forEach(l=>l.visible=shut);P.eyeOpen.forEach(o=>o.visible=!shut);
+  const w=pose.eyes==='wide'?1.26:pose.eyes==='sleep'?0.82:1;
+  P.eyeOpen.forEach(o=>o.scale.setScalar(w));
+  P.pupils.forEach(p=>p.position.x=0.045*Math.sin(t*2*Math.PI/6.5));
+  P.brows.forEach((b,i)=>{b.position.y=0.46+(pose.eyes==='wide'?0.14:0);
+    b.rotation.z=(i?1:-1)*(pose.eyes==='wide'?0.02:0.10);});
+  // bouche
+  P.smile.scale.setScalar(sc===4?1.25:1);
+  P.smile.visible=pose.mouth==='smile';P.big.visible=pose.mouth==='big';P.o.visible=pose.mouth==='o';
+  if(pose.mouth==='o'){const a=1+0.12*Math.sin(t*5);P.o.scale.set(0.12*a,0.15*a,0.09);}
+
+  drawFx(t,lerp(A.glow,Bl.glow,k));
+  // sous-titre
+  const s=DATA.subs.find(x=>t>=x.start&&t<x.end),txt=s?s.text:'';
+  if(txt!==lastSub){lastSub=txt;subEl.textContent=txt;subEl.style.visibility=txt?'visible':'hidden';}
+  // morale : apparait sur la derniere scene
+  const m0=SC[4].start+2.6;
+  moralEl.style.opacity=t>m0?Math.min(1,(t-m0)/0.6).toFixed(2):'0';
+  renderer.render(scene,cam);
+};
+window.__ready=true;
+</script></body></html>

@@ -1,25 +1,24 @@
 import json, numpy as np, soundfile as sf
 from kokoro_onnx import Kokoro
 
+# ---- Épisode 2 : « Tu as un deuxième cerveau dans le ventre » ----
 SENTENCES = [
- ("Ouvre la bouche.", ["Ouvre la bouche."]),
- ("Là, maintenant, tu fabriques de la salive :", ["Là, maintenant,", "tu fabriques de la salive :"]),
- ("entre un demi-litre et un litre et demi par jour.", ["entre un demi-litre", "et un litre et demi par jour."]),
- ("Tu l'avales sans t'en rendre compte.", ["Tu l'avales", "sans t'en rendre compte."]),
- ("Et elle tombe où ?", ["Et elle tombe où ?"]),
- ("Dans un bain d'acide.", ["Dans un BAIN D'ACIDE."]),
- ("À jeun, ton estomac est à pH un virgule cinq.", ["À jeun, ton estomac", "est à pH 1,5."]),
- ("En laboratoire, on a plongé une lame de rasoir dans de l'acide gastrique reconstitué :", ["En laboratoire,", "on a plongé une lame de rasoir", "dans de l'acide gastrique :"]),
- ("Vingt-quatre heures plus tard, elle avait perdu un tiers de son poids.", ["24 heures plus tard,", "elle avait perdu", "un tiers de son poids."]),
- ("Rongée.", ["Rongée."]),
- ("Alors pourquoi ton estomac ne se mange pas lui-même ?", ["Alors pourquoi ton estomac", "ne se mange pas lui-même ?"]),
- ("Parce qu'il triche.", ["Parce qu'il TRICHE."]),
- ("Les cellules de sa surface sont remplacées en trois jours.", ["Les cellules de sa surface", "sont remplacées en 3 jours."]),
- ("Trois jours.", ["TROIS JOURS."]),
- ("Il se refait une peau neuve avant que l'acide ait le temps de gagner.", ["Il se refait une peau neuve", "avant que l'acide", "ait le temps de gagner."]),
- ("Et juste en dessous, il y a quelque chose d'encore plus bizarre :", ["Et juste en dessous,", "il y a encore plus bizarre :"]),
- ("un deuxième cerveau.", ["un DEUXIÈME CERVEAU."]),
- ("Abonne-toi, c'est la partie deux !", ["Abonne-toi,", "c'est la partie 2 !"]),
+ ("Dans ton ventre, il y a des neurones.", ["Dans ton ventre,", "il y a des NEURONES."]),
+ ("Quatre cents à six cents millions de neurones.", ["400 à 600 MILLIONS", "de neurones."]),
+ ("Autant que dans ta moelle épinière.", ["Autant que dans", "ta moelle épinière."]),
+ ("C'est pour ça qu'on l'appelle le deuxième cerveau :", ["C'est pour ça qu'on l'appelle", "le DEUXIÈME CERVEAU :"]),
+ ("ton intestin décide tout seul, il n'attend pas l'avis d'en haut.", ["ton intestin décide tout seul,", "il n'attend pas", "l'avis d'en haut."]),
+ ("Il mesure deux à quatre mètres pendant que tu es vivant.", ["Il mesure 2 à 4 mètres", "pendant que tu es vivant."]),
+ ("Les sept mètres des livres d'école ?", ["Les 7 mètres", "des livres d'école ?"]),
+ ("C'est mesuré juste après la mort, quand tout se relâche.", ["C'est mesuré", "juste après la mort,", "quand tout se relâche."]),
+ ("Et sa surface, on t'a dit un terrain de tennis.", ["Et sa surface, on t'a dit", "un TERRAIN DE TENNIS."]),
+ ("Faux.", ["FAUX."]),
+ ("Des chercheurs l'ont vraiment mesurée :", ["Des chercheurs", "l'ont vraiment mesurée :"]),
+ ("trente à quarante mètres carrés.", ["30 à 40 m² seulement."]),
+ ("La moitié d'un terrain de badminton.", ["La moitié d'un", "terrain de BADMINTON."]),
+ ("Déjà pas mal pour un tuyau.", ["Déjà pas mal", "pour un tuyau."]),
+ ("Mais l'organe le plus gourmand de ton corps, ce n'est pas lui.", ["Mais l'organe", "le plus GOURMAND de ton corps,", "ce n'est pas lui."]),
+ ("Abonne-toi, partie trois !", ["Abonne-toi,", "partie 3 !"]),
 ]
 GAP = {".":0.18, "?":0.30, "!":0.32, ":":0.14, ",":0.10}
 
@@ -37,7 +36,6 @@ for text, subs in SENTENCES:
     s, sr = k.create(text, voice=voice, speed=speed, lang="fr-fr")
     assert sr == SR, sr
     dur = len(s)/SR
-    # per-subtitle split, proportional to syllables
     tot = sum(syl(x) for x in subs); st = t
     for x in subs:
         d = dur*syl(x)/tot
@@ -49,6 +47,6 @@ for text, subs in SENTENCES:
     t += dur + gap
 
 audio = np.concatenate(chunks)
-sf.write("pipo_ep1_raw.wav", audio, SR)
+sf.write("pipo_ep2_raw.wav", audio, SR)
 json.dump({"total": round(len(audio)/SR,3), "subs": timeline}, open("timeline.json","w"), ensure_ascii=False, indent=1)
 print("durée totale:", round(len(audio)/SR,2), "s —", len(timeline), "sous-titres")

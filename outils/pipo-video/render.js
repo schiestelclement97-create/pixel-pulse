@@ -6,9 +6,9 @@ const tl = JSON.parse(fs.readFileSync(path.join(DIR, 'timeline.json'), 'utf8'));
 const ev = JSON.parse(fs.readFileSync(path.join(DIR, 'envelope.json'), 'utf8'));
 
 const CARDS = [
-  { n: 1, text: '1,5 L de salive<br>par jour',        color: '#FF4664', start: 3.28,  end: 5.90 },
-  { n: 2, text: 'pH 1,5 :<br>ça attaque l\'acier',    color: '#6E5CFF', start: 12.40, end: 18.10 },
-  { n: 3, text: 'Paroi neuve<br>en 3 jours',          color: '#14A0E6', start: 26.90, end: 34.30 },
+  { n: 1, text: '400 à 600 millions<br>de neurones',      color: '#FF4664', start: 1.82,  end: 5.61  },
+  { n: 2, text: '2 à 4 m vivant<br>7 m après la mort',    color: '#6E5CFF', start: 11.42, end: 19.07 },
+  { n: 3, text: '30 à 40 m²<br>pas un court de tennis',   color: '#14A0E6', start: 24.34, end: 29.60 },
 ];
 
 const DATA = { subs: tl.subs, cards: CARDS, env: ev.env };

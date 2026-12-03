@@ -30,8 +30,9 @@ durée réelle de chaque phrase générée.
 
 ## 2. Le lip-sync
 
-L'ouverture de la bouche suit la puissance (RMS) de la voix, image par image, normalisée sur le
-95ᵉ centile → `envelope.json`. La bouche ne s'ouvre donc jamais sur du silence.
+`gen_envelope.py` lit `voix.wav` et écrit `envelope.json` : l'ouverture de la bouche suit la
+puissance (RMS) de la voix, image par image, normalisée sur le 95ᵉ centile. La bouche ne
+s'ouvre donc jamais sur du silence.
 
 ## 3. La vidéo
 
@@ -58,3 +59,15 @@ le serveur local).
 Changer uniquement : la liste `SENTENCES` dans `gen_voice.py`, les `CARDS` et le titre de la série
 dans `render.js` / `scene.html`. Le reste ne bouge pas — c'est ce qui garantit que Pipo est
 identique d'une vidéo à l'autre.
+
+## 5. Épisodes produits
+
+| # | Titre | Durée | Branche |
+|---|-------|-------|---------|
+| 1 | Ton estomac est un bain d'acide | 41 s | `pipo-video-pipeline` |
+| 2 | Tu as un 2e cerveau dans le ventre | 34 s | `pipo-episode-2` |
+
+Les scripts des parties 3 à 5 sont dans le doc « Pipo — série Dans ton corps, maintenant ».
+Vérifier chaque chiffre dans sa source avant de le faire dire à Pipo : pour la partie 2, deux
+chiffres du script ont dû être corrigés (intestin grêle 2–4 m et non 3–5 m chez le vivant ;
+surface 30–40 m² et non 30 m²).

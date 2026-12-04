@@ -125,8 +125,8 @@ const head=new THREE.Group();head.position.set(0,2.05,0);leo.add(head);P.head=he
   band.rotation.x=Math.PI/2;band.position.y=0.34;band.scale.set(1,1,0.97);head.add(band);
   const but=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10),M(C.capD));
   but.position.set(0,1.70,0);head.add(but);
-  const vis=new THREE.Mesh(new THREE.CylinderGeometry(1.22,1.22,0.12,40,1,false,Math.PI*0.70,Math.PI*0.60),M(C.capD));
-  vis.position.set(0,0.34,0.46);vis.rotation.x=-0.18;vis.scale.set(1,1,1.22);head.add(vis);
+  const vis=new THREE.Mesh(new THREE.CylinderGeometry(1.22,1.22,0.12,40,1,false,-Math.PI*0.30,Math.PI*0.60),M(C.capD));
+  vis.position.set(0,0.16,0.22);vis.rotation.x=-0.34;vis.scale.set(1.22,1,1.52);head.add(vis);
   // yeux
   P.eyeOpen=[];P.lids=[];P.pupils=[];P.brows=[];
   for(const sx of[-1,1]){

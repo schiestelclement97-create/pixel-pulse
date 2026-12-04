@@ -56,3 +56,14 @@ décor change, et le texte de la morale. Léo lui-même ne bouge pas d'un épiso
 à l'autre : c'est ce qui fait la série.
 
 Pas de musique dans le fichier livré : elle est ajoutée dans CapCut.
+
+## 4. Épisodes produits
+
+- **Épisode 1 — « Léo a peur du noir »** (04/12/2026) : 31 s, 23 sous-titres,
+  voix de 30,56 s. Livré en MP4 + MP3 + SRT.
+
+Correctif du 04/12/2026 : la visière de la casquette était tracée sur l'arrière
+du crâne (`thetaStart` à 0,70 π, soit autour de −Z) et noyée sous la calotte —
+Léo portait de fait un bonnet, ce que la fiche interdit. Elle est maintenant
+centrée sur +Z, plus large que la calotte et inclinée de 0,34 rad, donc lisible
+de face.

@@ -20,7 +20,8 @@ html,body{margin:0;height:100%;background:#000;color:var(--txt);font-family:Elit
 #danger{background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,0,.75) 100%);opacity:0}
 #rouge{background:#7a0000;mix-blend-mode:multiply;opacity:0}
 #eclair{background:#cfd8ff;opacity:0;mix-blend-mode:screen;transition:opacity .05s}
-#folie{background:radial-gradient(ellipse at center,transparent 30%,rgba(20,0,30,.9) 100%);opacity:0;animation:folie 3s infinite alternate}
+#folie{background:radial-gradient(ellipse at center,transparent 30%,rgba(20,0,30,.9) 100%);opacity:0}
+#folie.on{animation:folie 3s infinite alternate}
 @keyframes folie{to{filter:blur(2px);transform:scale(1.03)}}
 #givre{background:radial-gradient(ellipse at center,transparent 40%,rgba(190,220,255,.45) 100%);opacity:0;transition:opacity 1.2s}
 #vignette{background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.65) 100%)}
@@ -180,7 +181,7 @@ input[type=range]{width:200px;accent-color:#a01010}
 <script src="data.js?v=8ab7a598"></script>
 <script src="data_en.js?v=c5ddceea"></script>
 <script src="../pp-ads.js?v=887672f9"></script>
-<script src="game.js?v=04b0e789"></script>
+<script src="game.js?v=e10a205f"></script>
 <script>
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('coarse');
 document.addEventListener('contextmenu', (e) => e.preventDefault());

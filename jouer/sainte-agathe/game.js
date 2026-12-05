@@ -121,7 +121,7 @@
       const op = r[18] > 0.02 ? Math.round((1 - r[18]) * 5) / 5 : 1;
       const big = Math.max(r[13], r[15]) > 70; // grands murs/sols : morceau à part, toujours dessiné
       const lv = r[2] < -4 ? 0 : r[2] < 15 ? 1 : r[2] < 31 ? 2 : 3;
-      const key = mat + '|' + op + '|' + (big ? 'big' : Math.floor(r[1] / 100) + ',' + Math.floor(r[3] / 90) + ',' + lv);
+      const key = mat + '|' + op + '|' + (big ? 'big' : Math.floor(r[1] / 34) + ',' + Math.floor(r[3] / 30) + ',' + lv);
       ENG.addPart(buckets[key] = buckets[key] || ENG.Buf(), r);
     }
     const MC = {};
@@ -141,7 +141,7 @@
       if (L.lamp) { L.lamp.lights.push(L); L.lamp.pos = [L.x, L.y, L.z]; }
       lightsData.push(L);
     }
-    for (let i = 0; i < Q.lights; i++) { const pl = new T.PointLight(0xffffff, 0, 20, 1.3); pl.visible = true; scene.add(pl); pool.push(pl); }
+    setLightPool(Q.lights);
     fxLight = new T.PointLight(0xffffff, 0, 8); scene.add(fxLight);
     // lampe torche
     flash = new T.SpotLight(0xfff2d8, 2.2, 75, 0.52, 0.45, 1.1); flash.position.set(0.35, -0.3, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, -0.15, -1);
@@ -191,9 +191,11 @@
     prog('Presque prêt…', 0.95); await frame();
   }
   let AMB, LAMPCOL, SCREAM; const CULL = [], CULL_S = [];
+  // portée utile du brouillard : au-delà, un mur est masqué à plus de 97 % — inutile de le dessiner
+  function fogReach() { const d = (scene.fog && scene.fog.density) || 0.022; return clamp(1.87 / d, 45, 115); }
   function cullUpdate() {
-    const c = camera.position;
-    for (const m of CULL) { const bs = m.geometry.boundingSphere; m.visible = Math.hypot(bs.center.x - c.x, (bs.center.y - c.y) * 1.3, bs.center.z - c.z) - bs.radius < 110; }
+    const c = camera.position, far = fogReach();
+    for (const m of CULL) { const bs = m.geometry.boundingSphere; m.visible = Math.hypot(bs.center.x - c.x, (bs.center.y - c.y) * 1.3, bs.center.z - c.z) - bs.radius < far; }
     for (const m of CULL_S) m.visible = Math.hypot(m.position.x - c.x, m.position.y - c.y, m.position.z - c.z) < 55;
     for (const g in dyn) { const d = dyn[g]; if (d.grp.parent && !d.hide) d.grp.visible = Math.hypot(d.grp.position.x - c.x, d.grp.position.y - c.y, d.grp.position.z - c.z) < 75; }
     for (const p of pickups) p.mesh.visible = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < 70;
@@ -333,6 +335,10 @@
     }
   }
   const _v = new T.Vector3();
+  function setLightPool(n) {
+    while (pool.length > n) { const pl = pool.pop(); if (pl.parent) pl.parent.remove(pl); }
+    while (pool.length < n) { const pl = new T.PointLight(0xffffff, 0, 20, 1.3); pl.visible = true; scene.add(pl); pool.push(pl); }
+  }
   function updateLightPool() {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z; const cand = [];
     for (const l of lightsData) {
@@ -757,7 +763,10 @@
     flash.intensity = S.lampe && !S.cache ? (lowBat && R() < 0.08 ? 0.3 : 2.2 * (lowBat ? 0.6 + S.bat / 50 : 1)) : 0;
     if (S.camOn) { S.cam -= dt; if (S.cam <= 0) { S.cam = 0; S.camOn = false; $('#vision').hidden = true; msg('Caméscope déchargé.', 2); } }
     AMB.intensity = S.camOn ? 3.2 : 0.55; AMB.color.set(S.camOn ? 0x7dff8a : 0x2a2c34);
-    scene.fog.density = (S.camOn ? 0.012 : (lampMode === 'noir' ? 0.035 : 0.022)) * (nuit.brouillard ? 2.6 : 1);
+    const fogD = (S.camOn ? 0.012 : (lampMode === 'noir' ? 0.035 : 0.022)) * (nuit.brouillard ? 2.6 : 1);
+    // le brouillard vient de changer de portée (caméscope, lampe éteinte) : retri immédiat, sinon un mur lointain apparaîtrait avec un quart de seconde de retard
+    if (Math.abs(fogD - scene.fog.density) > 1e-4) cullT = 0;
+    scene.fog.density = fogD;
     scene.fog.color.setHex(nuit.brouillard ? 0x1a1c1e : nuit.teinte ? 0x140303 : 0x040405);
     if (!S.camOn) AMB.color.setHex(nuit.teinte ? 0x4a1c1c : nuit.brouillard ? 0x34363a : 0x2a2c34);
     if (S.flashT > 0) S.flashT -= dt; if (S.adren > 0) S.adren -= dt; if (S.indice > 0) S.indice -= dt;
@@ -869,7 +878,10 @@
     const danger = clamp(1 - nearest / 30, 0, 1); $('#danger').style.opacity = danger * 0.8;
     heart.t -= dt; if (danger > 0.05 && heart.t <= 0) { heart.t = lerp(1.1, 0.35, danger); SND.coeur(0.3 + danger); }
     // folie
-    $('#folie').style.opacity = S.esprit < 35 ? (35 - S.esprit) / 35 * 0.6 : 0;
+    const fo = S.esprit < 35 ? (35 - S.esprit) / 35 * 0.6 : 0, fE = $('#folie');
+    fo !== +fE.style.opacity && (fE.style.opacity = fo);
+    // le flou plein écran ne tourne que quand on le voit (il coûtait des images par seconde en permanence)
+    fE.classList.toggle('on', fo > 0.01);
     // guide vers le générateur / indices
     const mk = $('#marks'); let html = '';
     if (S.fusPortes > 0 && gen) html += mark(gen.x, gen.y + 2, gen.z, '⚡', 'gen');
@@ -1047,8 +1059,8 @@
   function setQuality(q) {
     try { localStorage.setItem('sa_q', q); } catch (e) {}
     Q = q === 'haute' ? { px: Math.min(devicePixelRatio || 1, 1.5), lights: 8 } : q === 'moyenne' ? { px: 1, lights: 6 } : { px: 0.75, lights: 4 };
-    renderer.setPixelRatio(Q.px); renderer.setSize(innerWidth, innerHeight); AD.px = Q.px; AD.bad = AD.good = 0; for (let i = 0; i < pool.length; i++) pool[i].visible = true; // le nombre de lumières reste fixe (pas de recompilation)
-    for (let i = Q.lights; i < pool.length; i++) pool[i].intensity = 0;
+    renderer.setPixelRatio(Q.px); renderer.setSize(innerWidth, innerHeight); AD.px = Q.px; AD.bad = AD.good = 0;
+    setLightPool(Q.lights); // le nombre de lumières suit le réglage (coût par pixel, et HAUTE récupère ses lumières)
     $('#q-t').textContent = tr(q.toUpperCase());
   }
 
